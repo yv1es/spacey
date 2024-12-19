@@ -11,18 +11,18 @@ from spacey.world import Scenario
 
 @dataclass(frozen=True)
 class ScvxConfig:
-    K: int = 50
+    K: int = 80
     substeps: int = 6
     max_iterations: int = 30
-    trust_radius: float = 0.5
-    trust_radius_warm: float = 0.15
-    trust_min: float = 1e-4
-    trust_max: float = 2.0
+    trust_radius: float = 0.2
+    trust_radius_warm: float = 0.1
+    trust_min: float = 0.05
+    trust_max: float = 0.5
     rho0: float = 0.0
-    rho1: float = 0.25
-    rho2: float = 0.9
+    rho1: float = 0.1
+    rho2: float = 0.5
     shrink: float = 2.0
-    grow: float = 3.2
+    grow: float = 2.0
     step_tol: float = 5e-3
     defect_tol: float = 4e-3
     w_slack: float = 1e3
@@ -30,7 +30,7 @@ class ScvxConfig:
     w_smooth: float = 2.0
     w_thrust: float = 0.5
     angle_weight: float = 0.2
-    w_prox: float = 0.0
+    w_prox: float = 300.0
     dock_nodes: int = 6
     funnel_nodes: int = 18
     funnel_slope: float = 0.5
