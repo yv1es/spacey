@@ -9,9 +9,9 @@ from spacey.world import Scenario
 
 @dataclass(frozen=True)
 class PilotConfig:
-    position_tol: float = 0.35
+    position_tol: float = 0.25
     heading_tol: float = 0.3
-    replan_period: float = 4.0
+    replan_period: float = 2.0
     min_horizon: float = 5.0
     final_lock: float = 2.0
 
