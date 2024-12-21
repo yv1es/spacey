@@ -1,0 +1,16 @@
+name: asteroids
+title: Asteroid field
+subtitle: dodge sixteen drifting rocks along their predicted paths
+bounds: [-24, 24, -13.5, 13.5]
+mission_time: 26
+start: {position: [-21, -9.5], heading: 0.4}
+goal: {position: [21, 9.0], heading: 0.0}
+planets:
+  - {name: Dusk, center: [-18.5, 4.5], radius: 2.6, palette: violet}
+asteroid_field:
+  count: 16
+  region: [-15, 16, -12, 12]
+  radius: [0.6, 1.5]
+  speed: [0.3, 1.1]
+  seed: 7
+disturbance: {thrust: 0.06, steer: 0.02, seed: 2}

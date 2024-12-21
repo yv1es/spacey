@@ -1,0 +1,14 @@
+name: orbits
+title: Orbital crossing
+subtitle: cut through three moons on their orbits
+bounds: [-24, 24, -13.5, 13.5]
+mission_time: 26
+start: {position: [-21, -10], heading: 0.3}
+goal: {position: [21, 9.5], heading: 0.3}
+planets:
+  - {name: Halo, center: [0, 0], radius: 3.4, palette: teal, ring: true}
+satellites:
+  - {planet: Halo, orbit_radius: 6.5, radius: 0.7, period: 22, phase: 3.6}
+  - {planet: Halo, orbit_radius: 9.2, radius: 1.0, period: -34, phase: 1.0}
+  - {planet: Halo, orbit_radius: 12.0, radius: 1.2, period: 48, phase: 2.2}
+disturbance: {thrust: 0.06, steer: 0.02, seed: 3}
