@@ -7,9 +7,10 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+import matplotlib.ticker
 import numpy as np
 from matplotlib.collections import LineCollection
-from matplotlib.colors import to_rgb
+from matplotlib.colors import LinearSegmentedColormap, to_rgb
 from matplotlib.patches import Circle, Ellipse, Polygon
 
 from spacey.ship import hull_outline, nozzle_outline, to_world
@@ -17,7 +18,10 @@ from spacey.sim import Episode
 from spacey.textures import LIGHT, PALETTES, shade_sphere, sphere_sprite, starfield
 from spacey.world import heading_vector, rot90
 
+ITERATE_CMAP = LinearSegmentedColormap.from_list("iterates", ["#5b4bd6", "#b14fd8", "#ff5fa2", "#ff9f5a", "#ffd166"])
 TRAIL = "#62d6ff"
+CONSTRAINT = "#ff5d8f"
+TRUST = "#6fb8ff"
 TEXT = "#e9eef6"
 MUTED = "#8e9bb0"
 
@@ -28,6 +32,10 @@ class RenderConfig:
     height: int = 1080
     fps: int = 30
     speed: float = 1.0
+    explain: bool = True
+    explain_replans: int = 2
+    cold_frames: int = 240
+    replan_frames_per_iteration: int = 16
     trail_seconds: float = 7.0
     hold_end: float = 2.0
     workers: int = 12
@@ -36,12 +44,43 @@ class RenderConfig:
 @dataclass
 class FrameSpec:
     t: float
+    overlay: tuple[int, int, float] | None = None
+    overlay_fade: float = 1.0
+    explaining: int | None = None
 
 
 def build_timeline(ep: Episode, cfg: RenderConfig) -> list[FrameSpec]:
-    t_end, dt = float(ep.times[-1]), cfg.speed / cfg.fps
-    frames = [FrameSpec(t) for t in np.arange(0.0, t_end + 1e-9, dt)]
-    return frames + [FrameSpec(t_end)] * int(cfg.hold_end * cfg.fps)
+    explained = []
+    if cfg.explain:
+        explained = [0] + [i for i, p in enumerate(ep.plans[1:], 1) if len(p.iterations) >= 2][: cfg.explain_replans]
+    pending = {ep.plans[i].t0: i for i in explained}
+    frames: list[FrameSpec] = []
+    t, t_end, dt = 0.0, float(ep.times[-1]), cfg.speed / cfg.fps
+    while t <= t_end + 1e-9:
+        for t0 in sorted(pending):
+            if t0 <= t + 1e-9:
+                frames += _explain_frames(ep, pending.pop(t0), cfg)
+        frames.append(FrameSpec(t))
+        t += dt
+    frames += [FrameSpec(t_end)] * int(cfg.hold_end * cfg.fps)
+    return frames
+
+
+def _explain_frames(ep: Episode, plan_index: int, cfg: RenderConfig) -> list[FrameSpec]:
+    plan = ep.plans[plan_index]
+    n = len(plan.iterations)
+    if plan_index == 0:
+        per = int(np.clip(cfg.cold_frames // max(n, 1), 7, 18))
+    else:
+        per = cfg.replan_frames_per_iteration
+    out = []
+    for i in range(n):
+        out += [FrameSpec(plan.t0, (plan_index, i, (k + 1) / per), explaining=plan_index) for k in range(per)]
+    hold = int(1.0 * cfg.fps)
+    fade = int(0.5 * cfg.fps)
+    out += [FrameSpec(plan.t0, (plan_index, n - 1, 1.0), explaining=plan_index) for _ in range(hold)]
+    out += [FrameSpec(plan.t0, (plan_index, n - 1, 1.0), overlay_fade=1 - (k + 1) / fade) for k in range(fade)]
+    return out
 
 
 class Scene:
@@ -142,6 +181,8 @@ class Scene:
             0.022, 0.952, self.scn.title, color=TEXT, fontsize=30, weight="bold", va="top", family="DejaVu Sans"
         )
         self.fig.text(0.022, 0.895, self.scn.subtitle, color=MUTED, fontsize=15, va="top")
+        self.inset = self.fig.add_axes((0.785, 0.075, 0.19, 0.17))
+        self.inset.set_visible(False)
 
     def px(self, meters: float) -> float:
         return meters * self.ppm * 72 / self.dpi
@@ -156,16 +197,26 @@ class Scene:
         add = lambda a: artists.append(a) or a
         idx = min(int(np.searchsorted(self.ep.times, t + 1e-9)) - 1, len(self.ep.times) - 1)
         idx = max(idx, 0)
-        plan = self.ep.plans[int(self.ep.plan_index[idx])]
+        plan_idx = spec.overlay[0] if spec.overlay else int(self.ep.plan_index[idx])
+        plan = self.ep.plans[plan_idx]
         state = self.state_at(t)
-        thrust = float(np.interp(t, self.ep.times, self.ep.commands[:, 0]))
+        thrust = (
+            0.0
+            if spec.overlay and spec.overlay_fade >= 1
+            else float(np.interp(t, self.ep.times, self.ep.commands[:, 0]))
+        )
 
         self._draw_bodies(t, add)
         self._draw_trail(t, add)
-        future = plan.times >= t
-        pts = np.vstack([state[:2], plan.X[future, :2]])
-        add(ax.plot(*pts.T, color="white", lw=1.4, alpha=0.6, ls=(0, (5, 4)), zorder=5)[0])
-        add(ax.scatter(*plan.X[future, :2][::3].T, s=4, color="white", alpha=0.5, lw=0, zorder=5))
+        overlay_on = spec.overlay is not None and spec.overlay_fade > 0
+        if not overlay_on or spec.overlay_fade < 1:
+            future = plan.times >= t
+            pts = np.vstack([state[:2], plan.X[future, :2]])
+            alpha = 0.6 * (1 - (spec.overlay_fade if overlay_on else 0))
+            add(ax.plot(*pts.T, color="white", lw=1.4, alpha=alpha, ls=(0, (5, 4)), zorder=5)[0])
+            add(ax.scatter(*plan.X[future, :2][::3].T, s=4, color="white", alpha=alpha * 0.8, lw=0, zorder=5))
+        if overlay_on:
+            self._draw_overlay(spec, add)
         self._draw_ship(state, thrust, t, add)
         self._draw_hud(spec, state, idx, add)
 
@@ -173,6 +224,8 @@ class Scene:
         frame = np.asarray(self.fig.canvas.buffer_rgba())[..., :3].copy()
         for a in artists:
             a.remove()
+        self.inset.cla()
+        self.inset.set_visible(False)
         return frame
 
     def _sprite(self, img, center, radius, add, zorder=3, clip=None):
@@ -331,6 +384,111 @@ class Scene:
         for r, a in ((0.5 + 0.5 * level, 0.08), (0.28 + 0.3 * level, 0.15)):
             add(ax.add_patch(Circle(base + direction * 0.25 * length, r, color="#ff9b4a", alpha=a, lw=0, zorder=5.5)))
 
+    def _draw_overlay(self, spec: FrameSpec, add):
+        ax = self.ax
+        plan_idx, it_idx, phase = spec.overlay
+        plan = self.ep.plans[plan_idx]
+        fade = spec.overlay_fade
+        n = len(plan.iterations)
+        it = plan.iterations[it_idx]
+        color_of = lambda j: ITERATE_CMAP(j / max(n - 1, 1))
+
+        for j in range(it_idx):
+            sol = plan.iterations[j].solution
+            a = (0.12 + 0.3 * (j + 1) / max(it_idx, 1)) * fade
+            add(ax.plot(*sol[:, :2].T, color=color_of(j), lw=1.2, alpha=a, zorder=4.4)[0])
+
+        ref = it.reference[:, :2]
+        tube = add(
+            ax.plot(
+                *ref.T,
+                color=TRUST,
+                lw=2 * self.px(it.trust_radius),
+                alpha=0.09 * fade,
+                solid_capstyle="round",
+                solid_joinstyle="round",
+                zorder=4.2,
+            )[0]
+        )
+        add(ax.plot(*ref.T, color=TRUST, lw=1.0, alpha=0.25 * fade, zorder=4.25)[0])
+
+        clearances = plan.clearances
+        for m in range(min(len(clearances), self.n_drawn_obstacles)):
+            centers = it.obstacle_centers[m]
+            moving = m >= self.n_planets
+            if not moving:
+                add(
+                    ax.add_patch(
+                        Circle(
+                            centers[0],
+                            clearances[m],
+                            fill=False,
+                            ec=CONSTRAINT,
+                            lw=1.0,
+                            alpha=0.28 * fade,
+                            ls=(0, (3, 4)),
+                            zorder=4.3,
+                        )
+                    )
+                )
+            gaps = np.linalg.norm(ref - centers, axis=1) - clearances[m]
+            nodes = [k for k in range(1, len(ref), 2) if gaps[k] < 3.0]
+            for count, k in enumerate(nodes):
+                nrm = it.obstacle_normals[m, k]
+                tang = rot90(nrm)
+                q = centers[k] + nrm * clearances[m]
+                strength = fade * np.clip(1 - gaps[k] / 3.0, 0.15, 1)
+                half = 1.0
+                add(
+                    ax.plot(
+                        *np.array([q - half * tang, q + half * tang]).T,
+                        color=CONSTRAINT,
+                        lw=1.4,
+                        alpha=0.9 * strength,
+                        zorder=4.6,
+                    )[0]
+                )
+                band = [q - half * tang, q + half * tang, q + half * tang - 0.45 * nrm, q - half * tang - 0.45 * nrm]
+                add(ax.add_patch(Polygon(band, fc=CONSTRAINT, alpha=0.13 * strength, lw=0, zorder=4.55)))
+                add(
+                    ax.plot(
+                        *np.array([ref[k], q]).T,
+                        color=CONSTRAINT,
+                        lw=0.7,
+                        alpha=0.3 * strength,
+                        ls=(0, (1, 2)),
+                        zorder=4.5,
+                    )[0]
+                )
+                if moving and count % 3 == 0:
+                    add(
+                        ax.add_patch(
+                            Circle(
+                                centers[k],
+                                clearances[m],
+                                fill=False,
+                                ec=CONSTRAINT,
+                                lw=0.8,
+                                alpha=0.22 * strength,
+                                ls=(0, (2, 3)),
+                                zorder=4.3,
+                            )
+                        )
+                    )
+
+        add(ax.scatter(*ref.T, s=10, color="white", alpha=0.75 * fade, lw=0, zorder=4.7))
+        ease = phase * phase * (3 - 2 * phase)
+        sol = it.solution[:, :2]
+        if it.accepted:
+            add(
+                ax.plot(
+                    *sol.T, color=color_of(it_idx), lw=7, alpha=0.18 * ease * fade, solid_capstyle="round", zorder=4.75
+                )[0]
+            )
+            add(ax.plot(*sol.T, color=color_of(it_idx), lw=2.4, alpha=ease * fade, zorder=4.8)[0])
+        else:
+            add(ax.plot(*sol.T, color="#ff5a5a", lw=1.6, alpha=0.8 * ease * fade, ls=(0, (4, 3)), zorder=4.8)[0])
+
     def _draw_hud(self, spec: FrameSpec, state, idx, add):
         fig, ep = self.fig, self.ep
         t = spec.t
@@ -353,6 +511,13 @@ class Scene:
         )
 
         legend = [(TRAIL, "-", "executed"), ("white", "--", "current plan")]
+        if spec.overlay is not None and spec.overlay_fade > 0:
+            legend = [
+                (ITERATE_CMAP(0.6), "-", "SCvx iterates"),
+                ("white", ".", "linearization points"),
+                (CONSTRAINT, "-", "linearized keep-out constraints"),
+                (TRUST, "s", "trust region"),
+            ]
         widths = [0.05 + 0.0058 * len(label) for _, _, label in legend]
         x0 = 0.5 - sum(widths) / 2
         y = 0.035
@@ -380,7 +545,42 @@ class Scene:
             add(fig.text(x0 + 0.03, y, label, color=TEXT, fontsize=12.5, va="center", alpha=0.85))
             x0 += w
 
-        if ep.arrival_time is not None and spec.t >= ep.arrival_time:
+        if spec.overlay is not None and spec.overlay_fade > 0:
+            plan_idx, it_idx, phase = spec.overlay
+            plan = ep.plans[plan_idx]
+            it = plan.iterations[it_idx]
+            fade = spec.overlay_fade
+            head = "initial solve" if plan_idx == 0 else f"replan {plan_idx}  at t = {plan.t0:.1f} s"
+            status = "rejected" if not it.accepted else ("accepted" if it.rho >= 0 else "accepted (min radius)")
+            line = f"iteration {it_idx + 1}/{len(plan.iterations)}   trust radius {it.trust_radius:4.1f} m   rho {it.rho:5.2f}  {status}"
+            add(
+                fig.text(
+                    0.5,
+                    0.952,
+                    f"SCvx  ·  {head}",
+                    color=TEXT,
+                    fontsize=19,
+                    ha="center",
+                    va="top",
+                    weight="bold",
+                    alpha=fade,
+                )
+            )
+            add(
+                fig.text(
+                    0.5,
+                    0.905,
+                    line,
+                    color=MUTED,
+                    fontsize=14,
+                    ha="center",
+                    va="top",
+                    family="DejaVu Sans Mono",
+                    alpha=fade,
+                )
+            )
+            self._draw_inset(plan, it_idx, fade)
+        elif ep.arrival_time is not None and spec.t >= ep.arrival_time:
             word = "docked" if self.scn.goal.dock else "arrived"
             a = float(np.clip((spec.t - ep.arrival_time) / 0.6, 0, 1))
             add(
@@ -397,6 +597,28 @@ class Scene:
                 )
             )
 
+    def _draw_inset(self, plan, it_idx, fade):
+        ax = self.inset
+        ax.set_visible(True)
+        ax.set_facecolor((0.02, 0.03, 0.07, 0.82 * fade))
+        defects = np.array([max(i.defect, 1e-6) for i in plan.iterations])
+        ks = np.arange(1, len(defects) + 1)
+        ax.semilogy(ks, defects, color=MUTED, lw=0.8, alpha=0.0)
+        ax.semilogy(ks[: it_idx + 1], defects[: it_idx + 1], color=ITERATE_CMAP(0.7), lw=1.6, alpha=fade)
+        colors = [
+            ITERATE_CMAP(k / max(len(defects) - 1, 1)) if plan.iterations[k].accepted else "#ff5a5a"
+            for k in range(it_idx + 1)
+        ]
+        ax.scatter(ks[: it_idx + 1], defects[: it_idx + 1], c=colors, s=14, zorder=3, alpha=fade)
+        ax.set_xlim(0.5, len(defects) + 0.5)
+        lo, hi = defects.min(), defects.max()
+        ax.set_ylim(lo / 2, hi * 2)
+        ax.set_title("dynamics defect", color=TEXT, fontsize=11, loc="left", alpha=fade)
+        ax.set_xlabel("iteration", color=MUTED, fontsize=10, alpha=fade)
+        ax.tick_params(colors=MUTED, labelsize=8.5)
+        ax.xaxis.set_major_locator(matplotlib.ticker.MaxNLocator(integer=True, nbins=6))
+        for spine in ax.spines.values():
+            spine.set_color((0.55, 0.6, 0.7, 0.4 * fade))
 
 
 _SCENE: Scene | None = None
