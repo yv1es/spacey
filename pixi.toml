@@ -17,4 +17,6 @@ ffmpeg = "7.*"
 pytest = "8.3.*"
 
 [tasks]
+demo = "python -m spacey demo"
+render = "python -m spacey render"
 test = "python -m pytest -q tests"
