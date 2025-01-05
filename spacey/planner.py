@@ -34,6 +34,7 @@ class ScvxConfig:
     dock_nodes: int = 6
     funnel_nodes: int = 18
     funnel_slope: float = 0.5
+    dock_heading_band: float = 0.06
     length_scale: float = 20.0
     mass_scale: float = 2.5
     solver: str = "CLARABEL"
@@ -172,15 +173,15 @@ class ScvxPlanner:
             F = self.funnel_nodes
             par["dock_center"] = cp.Parameter((2, F))
             s_dock = cp.Variable((3, F), nonneg=True)
-            s_psi = cp.Variable(D)
+            s_psi = cp.Variable(D, nonneg=True)
             fwd, lat = self._dock_coordinates(X[:2, -F:], par["dock_center"])
             cons += [
                 fwd <= s_dock[0],
                 cp.abs(lat) <= self.corridor - cfg.funnel_slope * fwd + s_dock[1],
                 cp.abs(lat[-D:]) <= self.corridor + s_dock[2, -D:],
-                X[2, -D:] == par["x_goal"][2] + s_psi,
+                cp.abs(X[2, -D:] - par["x_goal"][2]) <= cfg.dock_heading_band + s_psi,
             ]
-            slack += cp.sum(s_dock) + cp.sum(cp.abs(s_psi))
+            slack += cp.sum(s_dock) + cp.sum(s_psi)
 
         goal_cost = cp.sum(cp.norm(X[:2] - par["goal_track"], 2, axis=0)) / K
         smooth_cost = cp.sum_squares(cp.diff(U, axis=1)) * (K - 1) / K
@@ -326,7 +327,7 @@ class ScvxPlanner:
             np.maximum(fwd, 0).sum()
             + np.maximum(np.abs(lat) - self.corridor + slope * fwd, 0).sum()
             + np.maximum(np.abs(lat[-D:]) - self.corridor, 0).sum()
-            + np.abs(X[2, -D:] - x_goal[2]).sum()
+            + np.maximum(np.abs(X[2, -D:] - x_goal[2]) - self.cfg.dock_heading_band, 0).sum()
         )
 
     def _merit(self, X, U, t_final, x_init, u_init, x_goal, goal_track, centers, clearances, dock_center):
