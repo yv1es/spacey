@@ -240,7 +240,7 @@ class ScvxPlanner:
         merit = lambda X, U: self._merit(
             X, U, t_final, x_init, u_init, x_goal, goal_track, centers_s, clearances_s, dock_center
         )
-        J_ref, defect_ref = merit(X_ref, U_ref)
+        J_ref, _ = merit(X_ref, U_ref)
         iterations, converged = [], False
         for _ in range(cfg.max_iterations):
             normals = self._set_linearization(X_ref, U_ref, t_final, centers_s, clearances_s, trust)
@@ -274,7 +274,7 @@ class ScvxPlanner:
                 )
             )
             if accepted:
-                X_ref, U_ref, J_ref, defect_ref = X, U, J, defect
+                X_ref, U_ref, J_ref = X, U, J
             if small and accepted:
                 converged = True
                 break

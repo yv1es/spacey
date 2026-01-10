@@ -1,6 +1,6 @@
 import multiprocessing as mp
 import subprocess
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 
 import matplotlib
@@ -399,7 +399,7 @@ class Scene:
             add(ax.plot(*sol[:, :2].T, color=color_of(j), lw=1.2, alpha=a, zorder=4.4)[0])
 
         ref = it.reference[:, :2]
-        tube = add(
+        add(
             ax.plot(
                 *ref.T,
                 color=TRUST,
