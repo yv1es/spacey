@@ -2,8 +2,8 @@ name: dock
 title: Docking
 subtitle: catch a drifting station past a planet and its moon
 bounds: [-24, 24, -13.5, 13.5]
-mission_time: 28
-start: {position: [-21, -9], heading: 0.2}
+mission_time: 22
+start: {position: [-18, -8], heading: 0.2}
 goal:
   position: [15, 6]
   velocity: [-0.22, -0.12]
@@ -18,5 +18,5 @@ satellites:
   - {planet: Ember, orbit_radius: 6.0, radius: 0.8, period: 26, phase: 0.6}
 asteroids:
   - {start: [-1, -12], velocity: [0.25, 0.32], radius: 1.1, spin: 0.4, shape_seed: 3}
-  - {start: [8, 11], velocity: [-0.15, -0.5], radius: 0.9, spin: -0.5, shape_seed: 11}
+  - {start: [3, 12], velocity: [0.05, -0.32], radius: 0.9, spin: -0.5, shape_seed: 11}
 disturbance: {thrust: 0.06, steer: 0.02, seed: 4}

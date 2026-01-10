@@ -1,14 +1,13 @@
 name: slalom
 title: Planet slalom
-subtitle: weave around four planets and stop on the pad
+subtitle: weave around three planets and stop on the pad
 bounds: [-24, 24, -13.5, 13.5]
-mission_time: 30
-start: {position: [-21.5, -1.0], heading: 0.3}
-goal: {position: [21.5, 0.0], heading: 0.0}
-guide: [[-13, 4.0], [-4, -4.0], [5, 4.0], [14, -4.0]]
+mission_time: 25
+start: {position: [-19, -1.0], heading: 0.3}
+goal: {position: [18.5, 0.0], heading: 0.0}
+guide: [[-9, 4.0], [0, -4.0], [9, 4.0]]
 planets:
-  - {name: Ember, center: [-13, -3.8], radius: 4.2, palette: amber}
-  - {name: Tide, center: [-4, 3.9], radius: 4.4, palette: teal, ring: true}
-  - {name: Lilac, center: [5, -3.8], radius: 4.0, palette: violet}
-  - {name: Rust, center: [14, 3.8], radius: 3.8, palette: rose}
+  - {name: Ember, center: [-9, -3.8], radius: 4.2, palette: amber}
+  - {name: Tide, center: [0, 3.9], radius: 4.4, palette: teal, ring: true}
+  - {name: Lilac, center: [9, -3.8], radius: 4.0, palette: violet}
 disturbance: {thrust: 0.06, steer: 0.02, seed: 1}
