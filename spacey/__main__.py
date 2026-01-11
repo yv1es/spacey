@@ -12,7 +12,7 @@ SCENARIOS = ["slalom", "asteroids", "orbits", "dock"]
 
 def demo(args):
     episode = simulate(Scenario.load(args.scenario))
-    cfg = RenderConfig(width=960, height=540, speed=1.5, cold_frames=150, explain_replans=1)
+    cfg = RenderConfig(width=960, height=540)
     out = ROOT / "out" / f"demo_{args.scenario}.mp4"
     render_video(episode, out, cfg)
     print(f"wrote {out}")
@@ -27,19 +27,17 @@ def render(args):
         cfg = RenderConfig()
         frames = build_timeline(episode, cfg)
         video = render_video(episode, out / f"{name}.mp4", cfg, frames)
-        to_gif(video, media / f"{name}.gif", width=960, fps=15, speed=1.6)
+        to_gif(video, media / f"{name}.gif", width=960, fps=15)
         render_still(episode, _key_frame(frames), media / f"{name}_scvx.png", cfg)
         render_still(
             episode, FrameSpec(float(episode.times[-1])), media / f"{name}_final.png", RenderConfig(trail_seconds=1e3)
         )
         if name == "dock":
-            hero_cfg = RenderConfig(speed=2.0, cold_frames=140, explain_replans=0)
-            hero = render_video(episode, out / "hero.mp4", hero_cfg)
-            to_gif(hero, media / "hero.gif", width=900, fps=15)
+            to_gif(video, media / "hero.gif", width=900, fps=15)
     if args.copy_to:
         target = Path(args.copy_to).expanduser()
         target.mkdir(parents=True, exist_ok=True)
-        for f in [*out.glob("*.mp4"), *media.glob("*.gif"), *media.glob("*.png")]:
+        for f in [*(out / f"{n}.mp4" for n in names), *media.glob("*.gif"), *media.glob("*.png")]:
             shutil.copy2(f, target / f.name)
 
 

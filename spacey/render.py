@@ -11,7 +11,8 @@ import matplotlib.ticker
 import numpy as np
 from matplotlib.collections import LineCollection
 from matplotlib.colors import LinearSegmentedColormap, to_rgb
-from matplotlib.patches import Circle, Ellipse, Polygon
+from matplotlib.patches import Circle, Ellipse, FancyBboxPatch, Polygon
+from matplotlib.transforms import Bbox
 
 from spacey.ship import hull_outline, nozzle_outline, to_world
 from spacey.sim import Episode
@@ -24,6 +25,8 @@ CONSTRAINT = "#ff5d8f"
 TRUST = "#6fb8ff"
 TEXT = "#e9eef6"
 MUTED = "#8e9bb0"
+PANEL = (0.02, 0.03, 0.07, 0.62)
+CARD = (0.785, 0.09, 0.2, 0.32)
 
 
 @dataclass
@@ -31,13 +34,13 @@ class RenderConfig:
     width: int = 1920
     height: int = 1080
     fps: int = 30
-    speed: float = 1.0
+    speed: float = 2.0
     explain: bool = True
-    explain_replans: int = 2
-    cold_frames: int = 240
+    explain_replans: int = 0
+    cold_frames: int = 120
     replan_frames_per_iteration: int = 16
     trail_seconds: float = 7.0
-    hold_end: float = 2.0
+    hold_end: float = 1.5
     workers: int = 12
 
 
@@ -70,13 +73,13 @@ def _explain_frames(ep: Episode, plan_index: int, cfg: RenderConfig) -> list[Fra
     plan = ep.plans[plan_index]
     n = len(plan.iterations)
     if plan_index == 0:
-        per = int(np.clip(cfg.cold_frames // max(n, 1), 7, 18))
+        per = int(np.clip(cfg.cold_frames // max(n, 1), 5, 18))
     else:
         per = cfg.replan_frames_per_iteration
     out = []
     for i in range(n):
         out += [FrameSpec(plan.t0, (plan_index, i, (k + 1) / per), explaining=plan_index) for k in range(per)]
-    hold = int(1.0 * cfg.fps)
+    hold = int(0.8 * cfg.fps)
     fade = int(0.5 * cfg.fps)
     out += [FrameSpec(plan.t0, (plan_index, n - 1, 1.0), explaining=plan_index) for _ in range(hold)]
     out += [FrameSpec(plan.t0, (plan_index, n - 1, 1.0), overlay_fade=1 - (k + 1) / fade) for k in range(fade)]
@@ -180,9 +183,31 @@ class Scene:
         self.title = self.fig.text(
             0.022, 0.952, self.scn.title, color=TEXT, fontsize=30, weight="bold", va="top", family="DejaVu Sans"
         )
-        self.fig.text(0.022, 0.895, self.scn.subtitle, color=MUTED, fontsize=15, va="top")
-        self.inset = self.fig.add_axes((0.785, 0.075, 0.19, 0.17))
+        subtitle = self.fig.text(0.022, 0.895, self.scn.subtitle, color=MUTED, fontsize=15, va="top")
+        self._backdrop([self.title, subtitle], lambda a: a)
+        x, y, w, h = CARD
+        self.inset = self.fig.add_axes((x + 0.035, y + 0.045, w - 0.05, 0.13))
+        self.inset.set_zorder(1)
         self.inset.set_visible(False)
+
+    def _backdrop(self, artists, add, pad=0.009, alpha=1.0):
+        renderer = self.fig.canvas.get_renderer()
+        box = Bbox.union([a.get_window_extent(renderer) for a in artists]).transformed(self.fig.transFigure.inverted())
+        return self._panel(box.x0 - pad, box.y0 - pad * 1.6, box.width + 2 * pad, box.height + 3.2 * pad, add, alpha)
+
+    def _panel(self, x, y, w, h, add, alpha=1.0):
+        patch = FancyBboxPatch(
+            (x, y),
+            w,
+            h,
+            boxstyle="round,pad=0,rounding_size=0.006",
+            transform=self.fig.transFigure,
+            fc=PANEL[:3] + (PANEL[3] * alpha,),
+            ec=(1, 1, 1, 0.07 * alpha),
+            lw=0.8,
+            zorder=0.5,
+        )
+        return add(self.fig.add_artist(patch))
 
     def px(self, meters: float) -> float:
         return meters * self.ppm * 72 / self.dpi
@@ -495,7 +520,7 @@ class Scene:
         speed = np.hypot(state[3], state[4])
         replans = int(ep.plan_index[idx])
         lines = [f"t  {t:5.1f} s", f"speed  {speed:4.1f} m/s", f"replans  {replans}"]
-        add(
+        stats = add(
             fig.text(
                 0.978,
                 0.952,
@@ -509,6 +534,7 @@ class Scene:
                 alpha=0.9,
             )
         )
+        self._backdrop([stats], add)
 
         legend = [(TRAIL, "-", "executed"), ("white", "--", "current plan")]
         if spec.overlay is not None and spec.overlay_fade > 0:
@@ -521,9 +547,10 @@ class Scene:
         widths = [0.05 + 0.0058 * len(label) for _, _, label in legend]
         x0 = 0.5 - sum(widths) / 2
         y = 0.035
+        legend_artists = []
         for (color, style, label), w in zip(legend, widths):
             if style == "s":
-                add(
+                marker = add(
                     fig.add_artist(
                         plt.Rectangle(
                             (x0, y - 0.008), 0.022, 0.016, transform=fig.transFigure, fc=color, alpha=0.35, lw=0
@@ -531,19 +558,23 @@ class Scene:
                     )
                 )
             elif style == ".":
-                add(
+                marker = add(
                     fig.add_artist(
                         plt.Line2D([x0 + 0.011], [y], transform=fig.transFigure, color=color, marker="o", ms=4, lw=0)
                     )
                 )
             else:
-                add(
+                marker = add(
                     fig.add_artist(
                         plt.Line2D([x0, x0 + 0.022], [y, y], transform=fig.transFigure, color=color, lw=2.2, ls=style)
                     )
                 )
-            add(fig.text(x0 + 0.03, y, label, color=TEXT, fontsize=12.5, va="center", alpha=0.85))
+            legend_artists.append(
+                add(fig.text(x0 + 0.03, y, label, color=TEXT, fontsize=12.5, va="center", alpha=0.85))
+            )
+            legend_artists.append(marker)
             x0 += w
+        self._backdrop(legend_artists, add)
 
         if spec.overlay is not None and spec.overlay_fade > 0:
             plan_idx, it_idx, phase = spec.overlay
@@ -552,30 +583,34 @@ class Scene:
             fade = spec.overlay_fade
             head = "initial solve" if plan_idx == 0 else f"replan {plan_idx}  at t = {plan.t0:.1f} s"
             status = "rejected" if not it.accepted else ("accepted" if it.rho >= 0 else "accepted (min radius)")
-            line = f"iteration {it_idx + 1}/{len(plan.iterations)}   trust radius {it.trust_radius:4.1f} m   rho {it.rho:5.2f}  {status}"
+            x, y, w, h = CARD
+            self._panel(x, y, w, h, add, alpha=fade)
             add(
                 fig.text(
-                    0.5,
-                    0.952,
+                    x + 0.012,
+                    y + h - 0.016,
                     f"SCvx  ·  {head}",
                     color=TEXT,
-                    fontsize=19,
-                    ha="center",
-                    va="top",
+                    fontsize=16,
                     weight="bold",
+                    va="top",
                     alpha=fade,
                 )
             )
+            lines = [
+                f"iteration {it_idx + 1}/{len(plan.iterations)}  {status}",
+                f"trust radius {it.trust_radius:4.1f} m   rho {it.rho:5.2f}",
+            ]
             add(
                 fig.text(
-                    0.5,
-                    0.905,
-                    line,
+                    x + 0.012,
+                    y + h - 0.058,
+                    "\n".join(lines),
                     color=MUTED,
-                    fontsize=14,
-                    ha="center",
+                    fontsize=12.5,
                     va="top",
                     family="DejaVu Sans Mono",
+                    linespacing=1.5,
                     alpha=fade,
                 )
             )
@@ -583,7 +618,7 @@ class Scene:
         elif ep.arrival_time is not None and spec.t >= ep.arrival_time:
             word = "docked" if self.scn.goal.dock else "arrived"
             a = float(np.clip((spec.t - ep.arrival_time) / 0.6, 0, 1))
-            add(
+            banner = add(
                 fig.text(
                     0.5,
                     0.93,
@@ -596,11 +631,12 @@ class Scene:
                     alpha=a,
                 )
             )
+            self._backdrop([banner], add, alpha=a)
 
     def _draw_inset(self, plan, it_idx, fade):
         ax = self.inset
         ax.set_visible(True)
-        ax.set_facecolor((0.02, 0.03, 0.07, 0.82 * fade))
+        ax.set_facecolor((0, 0, 0, 0))
         defects = np.array([max(i.defect, 1e-6) for i in plan.iterations])
         ks = np.arange(1, len(defects) + 1)
         ax.semilogy(ks, defects, color=MUTED, lw=0.8, alpha=0.0)
