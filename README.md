@@ -7,7 +7,8 @@ engine, so it can only push along its nose (or weakly backwards) and has to rota
 nonconvex problem into a sequence of convex programs: the dynamics are linearized with an exact first-order-hold
 discretization, every planet, moon and asteroid becomes a half-plane tangent to its keep-out circle, and a trust region
 keeps each step honest. The ship flies the plan open loop under actuator noise and replans from its current state
-whenever it drifts off or the plan gets stale. The videos pause on a solve to show what happens inside it.
+whenever it drifts off or the plan gets stale. Each video opens with the first solve slowed down to show what happens inside
+it, then flies the mission at 2x speed.
 
 ## Installation
 
@@ -38,9 +39,10 @@ Each scenario is a short YAML file in `scenarios/`: planets, moons on circular o
 lines (placed by hand or generated from a seeded `asteroid_field`), and either a target pad or a docking station that
 may itself be moving.
 
-<p align="center"><img src="media/slalom_scvx.png" width="100%"></p>
+<p align="center"><img src="media/dock_scvx.png" width="100%"></p>
 <p align="center"><i>Inside one solve: earlier iterates fade from violet to gold, white dots are the linearization points,
-pink segments are the keep-out circles linearized at those points, and the blue band is the trust region.</i></p>
+pink segments are the keep-out circles linearized at those points, the blue band is the trust region, and the inset
+tracks the dynamics defect per iteration.</i></p>
 
 ## How it works
 
