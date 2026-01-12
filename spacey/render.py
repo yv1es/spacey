@@ -26,7 +26,7 @@ TRUST = "#6fb8ff"
 TEXT = "#e9eef6"
 MUTED = "#8e9bb0"
 PANEL = (0.02, 0.03, 0.07, 0.62)
-CARD = (0.785, 0.09, 0.2, 0.32)
+CARDS = {"right": (0.785, 0.09, 0.2, 0.32), "left": (0.015, 0.06, 0.2, 0.32)}
 
 
 @dataclass
@@ -185,7 +185,8 @@ class Scene:
         )
         subtitle = self.fig.text(0.022, 0.895, self.scn.subtitle, color=MUTED, fontsize=15, va="top")
         self._backdrop([self.title, subtitle], lambda a: a)
-        x, y, w, h = CARD
+        self.card = CARDS[self.scn.card]
+        x, y, w, h = self.card
         self.inset = self.fig.add_axes((x + 0.035, y + 0.045, w - 0.05, 0.13))
         self.inset.set_zorder(1)
         self.inset.set_visible(False)
@@ -583,7 +584,7 @@ class Scene:
             fade = spec.overlay_fade
             head = "initial solve" if plan_idx == 0 else f"replan {plan_idx}  at t = {plan.t0:.1f} s"
             status = "rejected" if not it.accepted else ("accepted" if it.rho >= 0 else "accepted (min radius)")
-            x, y, w, h = CARD
+            x, y, w, h = self.card
             self._panel(x, y, w, h, add, alpha=fade)
             add(
                 fig.text(
