@@ -7,7 +7,7 @@ from spacey.sim import simulate
 from spacey.world import SCENARIO_DIR, Scenario
 
 ROOT = Path(__file__).resolve().parent.parent
-SCENARIOS = ["slalom", "asteroids", "orbits", "dock"]
+SCENARIOS = ["slalom_dock", "slalom", "asteroids", "orbits", "dock"]
 
 
 def demo(args):
@@ -32,7 +32,7 @@ def render(args):
         render_still(
             episode, FrameSpec(float(episode.times[-1])), media / f"{name}_final.png", RenderConfig(trail_seconds=1e3)
         )
-        if name == "dock":
+        if name == "slalom_dock":
             to_gif(video, media / "hero.gif", width=900, fps=15)
     if args.copy_to:
         target = Path(args.copy_to).expanduser()
@@ -53,7 +53,7 @@ def main():
     sub = parser.add_subparsers(dest="command", required=True)
     p_demo = sub.add_parser("demo", help="simulate one scenario and write a small preview video")
     p_demo.add_argument(
-        "scenario", nargs="?", default="dock", choices=sorted(p.stem for p in SCENARIO_DIR.glob("*.yaml"))
+        "scenario", nargs="?", default="slalom_dock", choices=sorted(p.stem for p in SCENARIO_DIR.glob("*.yaml"))
     )
     p_demo.set_defaults(func=demo)
     p_render = sub.add_parser("render", help="render 1080p videos, GIFs and stills")
