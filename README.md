@@ -1,6 +1,6 @@
 <h1 align="center">spacey</h1>
 
-<p align="center"><img src="media/hero.gif" alt="SCvx converging, then the ship docking with a drifting station" width="100%"></p>
+<p align="center"><img src="media/hero.gif" alt="SCvx converging, then the ship weaving through planets and traffic into a dock" width="100%"></p>
 
 **spacey** plans and flies a 2D spaceship with successive convexification (SCvx). The ship has a single gimballed
 engine, so it can only push along its nose (or weakly backwards) and has to rotate to steer. SCvx turns this
@@ -21,7 +21,7 @@ git clone https://github.com/yv1es/spacey && cd spacey && pixi install
 ## Quick start
 
 ```bash
-pixi run demo            # fly the docking scenario, writes a 540p preview to out/demo_dock.mp4
+pixi run demo            # fly the slalom-to-dock scenario, writes a 540p preview to out/demo_slalom_dock.mp4
 pixi run demo asteroids  # any scenario in scenarios/
 pixi run render          # 1080p videos to out/, GIFs and stills to media/
 pixi run test
@@ -37,9 +37,10 @@ pixi run test
 
 Each scenario is a short YAML file in `scenarios/`: planets, moons on circular orbits, asteroids drifting on straight
 lines (placed by hand or generated from a seeded `asteroid_field`), and either a target pad or a docking station that
-may itself be moving.
+may itself be moving. The hero clip above (`slalom_dock`) weaves past three planets, an orbiting moon and fast
+and slow asteroids, then has to swing the nose around to enter a dock that opens away from the approach.
 
-<p align="center"><img src="media/dock_scvx.png" width="100%"></p>
+<p align="center"><img src="media/slalom_dock_scvx.png" width="100%"></p>
 <p align="center"><i>Inside one solve: earlier iterates fade from violet to gold, white dots are the linearization points,
 pink segments are the keep-out circles linearized at those points, the blue band is the trust region, and the inset
 tracks the dynamics defect per iteration.</i></p>
@@ -63,7 +64,7 @@ tracks the dynamics defect per iteration.</i></p>
 
 ```
 spacey/      ship model, discretization, SCvx planner, simulator, scenario loader, renderer
-scenarios/   slalom, asteroids, orbits, dock
+scenarios/   slalom_dock, slalom, asteroids, orbits, dock
 tests/       dynamics, discretization and planner checks
 media/       GIFs and stills used in this README
 ```
