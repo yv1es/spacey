@@ -14,6 +14,7 @@ class PilotConfig:
     replan_period: float = 2.0
     min_horizon: float = 5.0
     final_lock: float = 2.0
+    replan: bool = True
 
 
 class Pilot:
@@ -39,7 +40,7 @@ class Pilot:
         heading_error = abs(state[2] - expected[2])
         off_track = drift > self.cfg.position_tol or heading_error > self.cfg.heading_tol
         stale = t - plan.t0 >= self.cfg.replan_period and t < plan.t_end - self.cfg.final_lock
-        if off_track or stale:
+        if self.cfg.replan and (off_track or stale):
             new_plan = self.planner.solve(state, t, self.horizon(t), command=last_command, warm_start=plan)
             self.plan = new_plan
         return self.plan.command_at(t), new_plan

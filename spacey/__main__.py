@@ -3,17 +3,28 @@ import shutil
 from pathlib import Path
 
 from spacey.render import FrameSpec, RenderConfig, build_timeline, render_still, render_video, to_gif
-from spacey.sim import simulate
+from spacey.sim import PilotConfig, simulate
 from spacey.world import SCENARIO_DIR, Scenario
 
 ROOT = Path(__file__).resolve().parent.parent
 SCENARIOS = ["slalom_dock", "slalom", "asteroids", "orbits", "dock"]
 
 
+def _simulate(name, args):
+    scenario = Scenario.load(name)
+    if args.no_noise:
+        scenario.disturbance = {}
+    return simulate(scenario, pilot_config=PilotConfig(replan=not args.no_replan))
+
+
+def _suffix(args):
+    return ("_noreplan" if args.no_replan else "") + ("_nonoise" if args.no_noise else "")
+
+
 def demo(args):
-    episode = simulate(Scenario.load(args.scenario))
+    episode = _simulate(args.scenario, args)
     cfg = RenderConfig(width=960, height=540)
-    out = ROOT / "out" / f"demo_{args.scenario}.mp4"
+    out = ROOT / "out" / f"demo_{args.scenario}{_suffix(args)}.mp4"
     render_video(episode, out, cfg)
     print(f"wrote {out}")
 
@@ -23,10 +34,12 @@ def render(args):
     names = SCENARIOS if args.scenario == "all" else [args.scenario]
     for name in names:
         print(f"== {name}")
-        episode = simulate(Scenario.load(name))
+        episode = _simulate(name, args)
         cfg = RenderConfig()
         frames = build_timeline(episode, cfg)
-        video = render_video(episode, out / f"{name}.mp4", cfg, frames)
+        video = render_video(episode, out / f"{name}{_suffix(args)}.mp4", cfg, frames)
+        if _suffix(args):
+            continue
         to_gif(video, media / f"{name}.gif", width=960, fps=15)
         render_still(episode, _key_frame(frames), media / f"{name}_scvx.png", cfg)
         render_still(
@@ -60,6 +73,9 @@ def main():
     p_render.add_argument("scenario", nargs="?", default="all")
     p_render.add_argument("--copy-to", default=None)
     p_render.set_defaults(func=render)
+    for p in (p_demo, p_render):
+        p.add_argument("--no-replan", action="store_true", help="fly only the initial plan, open loop")
+        p.add_argument("--no-noise", action="store_true", help="turn off actuator noise")
     args = parser.parse_args()
     args.func(args)
 
