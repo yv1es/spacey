@@ -24,6 +24,7 @@ git clone https://github.com/yv1es/spacey && cd spacey && pixi install
 pixi run demo            # fly the slalom-to-dock scenario, writes a 540p preview to out/demo_slalom_dock.mp4
 pixi run demo asteroids  # any scenario in scenarios/
 pixi run render          # 1080p videos to out/, GIFs and stills to media/
+pixi run demo slalom_dock --no-replan --no-noise  # fly only the first plan, open loop, without actuator noise
 pixi run test
 ```
 
@@ -38,7 +39,8 @@ pixi run test
 Each scenario is a short YAML file in `scenarios/`: planets, moons on circular orbits, asteroids drifting on straight
 lines (placed by hand or generated from a seeded `asteroid_field`), and either a target pad or a docking station that
 may itself be moving. The hero clip above (`slalom_dock`) weaves past three planets, an orbiting moon and fast
-and slow asteroids, then has to swing the nose around to enter a dock that opens away from the approach.
+and slow asteroids, then swings the nose around to enter a dock angled away from the approach. With noise off it also docks
+flying only the first plan open loop (`--no-replan --no-noise`); with noise it needs replanning.
 
 <p align="center"><img src="media/slalom_dock_scvx.png" width="100%"></p>
 <p align="center"><i>Inside one solve: earlier iterates fade from violet to gold, white dots are the linearization points,
