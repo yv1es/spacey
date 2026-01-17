@@ -6,8 +6,8 @@ bounds: [-24, 24, -13.5, 13.5]
 mission_time: 28
 start: {position: [-19, -1.0], heading: 0.3}
 goal:
-  position: [19.5, -1.0]
-  heading: -1.5708
+  position: [17.5, 0.0]
+  heading: -1.0
   dock: true
   pos_tol: 0.3
   vel_tol: 0.25
