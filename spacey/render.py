@@ -10,7 +10,7 @@ import matplotlib.pyplot as plt
 import matplotlib.ticker
 import numpy as np
 from matplotlib.collections import LineCollection
-from matplotlib.colors import LinearSegmentedColormap, to_rgb
+from matplotlib.colors import LinearSegmentedColormap, to_rgb, to_rgba
 from matplotlib.patches import Circle, Ellipse, FancyBboxPatch, Polygon
 from matplotlib.transforms import Bbox
 
@@ -23,6 +23,7 @@ ITERATE_CMAP = LinearSegmentedColormap.from_list("iterates", ["#5b4bd6", "#b14fd
 TRAIL = "#62d6ff"
 CONSTRAINT = "#ff5d8f"
 TRUST = "#6fb8ff"
+REPLAN = "#ffd27a"
 TEXT = "#e9eef6"
 MUTED = "#8e9bb0"
 PANEL = (0.02, 0.03, 0.07, 0.62)
@@ -38,7 +39,7 @@ class RenderConfig:
     explain: bool = True
     explain_replans: int = 0
     cold_frames: int = 120
-    replan_frames_per_iteration: int = 16
+    replan_frames_per_iteration: int = 10
     trail_seconds: float = 7.0
     hold_end: float = 1.5
     workers: int = 12
@@ -53,9 +54,7 @@ class FrameSpec:
 
 
 def build_timeline(ep: Episode, cfg: RenderConfig) -> list[FrameSpec]:
-    explained = []
-    if cfg.explain:
-        explained = [0] + [i for i, p in enumerate(ep.plans[1:], 1) if len(p.iterations) >= 2][: cfg.explain_replans]
+    explained = [0] + _notable_replans(ep, cfg.explain_replans) if cfg.explain else []
     pending = {ep.plans[i].t0: i for i in explained}
     frames: list[FrameSpec] = []
     t, t_end, dt = 0.0, float(ep.times[-1]), cfg.speed / cfg.fps
@@ -69,20 +68,33 @@ def build_timeline(ep: Episode, cfg: RenderConfig) -> list[FrameSpec]:
     return frames
 
 
+def _notable_replans(ep: Episode, count: int) -> list[int]:
+    """The converged replans whose new plan departs most from the remaining old one."""
+    change = {}
+    for i in range(1, len(ep.plans)):
+        old, new = ep.plans[i - 1], ep.plans[i]
+        if not new.converged or len(new.iterations) < 2:
+            continue
+        times = new.times[new.times <= old.t_end]
+        old_xy = np.stack([np.interp(times, old.times, old.X[:, k]) for k in (0, 1)], axis=1)
+        new_xy = np.stack([np.interp(times, new.times, new.X[:, k]) for k in (0, 1)], axis=1)
+        change[i] = np.linalg.norm(old_xy - new_xy, axis=1).max()
+    return sorted(sorted(change, key=change.get, reverse=True)[:count])
+
+
 def _explain_frames(ep: Episode, plan_index: int, cfg: RenderConfig) -> list[FrameSpec]:
     plan = ep.plans[plan_index]
     n = len(plan.iterations)
     if plan_index == 0:
-        per = int(np.clip(cfg.cold_frames // max(n, 1), 5, 18))
+        per, hold, fade = int(np.clip(cfg.cold_frames // max(n, 1), 5, 18)), 0.8, 0.5
     else:
-        per = cfg.replan_frames_per_iteration
+        per, hold, fade = cfg.replan_frames_per_iteration, 0.6, 0.4
     out = []
     for i in range(n):
         out += [FrameSpec(plan.t0, (plan_index, i, (k + 1) / per), explaining=plan_index) for k in range(per)]
-    hold = int(0.8 * cfg.fps)
-    fade = int(0.5 * cfg.fps)
-    out += [FrameSpec(plan.t0, (plan_index, n - 1, 1.0), explaining=plan_index) for _ in range(hold)]
-    out += [FrameSpec(plan.t0, (plan_index, n - 1, 1.0), overlay_fade=1 - (k + 1) / fade) for k in range(fade)]
+    out += [FrameSpec(plan.t0, (plan_index, n - 1, 1.0), explaining=plan_index) for _ in range(int(hold * cfg.fps))]
+    steps = int(fade * cfg.fps)
+    out += [FrameSpec(plan.t0, (plan_index, n - 1, 1.0), overlay_fade=1 - (k + 1) / steps) for k in range(steps)]
     return out
 
 
@@ -234,6 +246,7 @@ class Scene:
 
         self._draw_bodies(t, add)
         self._draw_trail(t, add)
+        self._draw_replan_marks(t, add)
         overlay_on = spec.overlay is not None and spec.overlay_fade > 0
         if not overlay_on or spec.overlay_fade < 1:
             future = plan.times >= t
@@ -350,6 +363,20 @@ class Scene:
             )
         )
 
+    def _draw_replan_marks(self, t, add):
+        if not self.cfg.explain_replans:
+            return
+        t0 = np.array([p.t0 for p in self.ep.plans[1:] if p.t0 <= t + 1e-9])
+        if len(t0) == 0:
+            return
+        flown = self.ep.states[self.ep.times <= t, :2]
+        add(self.ax.plot(*flown.T, color=TRAIL, lw=1.0, alpha=0.18, zorder=3.8)[0])
+        pts = np.stack([np.interp(t0, self.ep.times, self.ep.states[:, k]) for k in (0, 1)], axis=1)
+        rgba = np.tile(to_rgba(REPLAN), (len(t0), 1))
+        rgba[:, 3] = 0.9 * np.clip(1 - (t - t0) / self.cfg.trail_seconds, 0.6, 1)
+        add(self.ax.scatter(*pts.T, s=46, facecolor="none", edgecolors=rgba, lw=1.4, zorder=4.9))
+        add(self.ax.scatter(*pts.T, s=6, c=rgba, lw=0, zorder=4.9))
+
     def _draw_ship(self, state, thrust, t, add):
         ax, p = self.ax, self.scn.ship
         x, y, psi, delta = state[0], state[1], state[2], state[6]
@@ -418,6 +445,13 @@ class Scene:
         n = len(plan.iterations)
         it = plan.iterations[it_idx]
         color_of = lambda j: ITERATE_CMAP(j / max(n - 1, 1))
+
+        if plan_idx > 0:
+            old = self.ep.plans[plan_idx - 1]
+            fading = 0.7 * fade * max(0.0, 1 - 1.5 * (it_idx + phase) / n)
+            if fading > 0:
+                rest = old.X[old.times >= plan.t0, :2]
+                add(ax.plot(*rest.T, color="white", lw=1.4, alpha=fading, ls=(0, (5, 4)), zorder=4.4)[0])
 
         for j in range(it_idx):
             sol = plan.iterations[j].solution
@@ -538,6 +572,8 @@ class Scene:
         self._backdrop([stats], add)
 
         legend = [(TRAIL, "-", "executed"), ("white", "--", "current plan")]
+        if self.cfg.explain_replans:
+            legend.append((REPLAN, "o", "replan"))
         if spec.overlay is not None and spec.overlay_fade > 0:
             legend = [
                 (ITERATE_CMAP(0.6), "-", "SCvx iterates"),
@@ -555,6 +591,14 @@ class Scene:
                     fig.add_artist(
                         plt.Rectangle(
                             (x0, y - 0.008), 0.022, 0.016, transform=fig.transFigure, fc=color, alpha=0.35, lw=0
+                        )
+                    )
+                )
+            elif style == "o":
+                marker = add(
+                    fig.add_artist(
+                        plt.Line2D(
+                            [x0 + 0.011], [y], transform=fig.transFigure, color=color, marker="o", ms=7, mfc="none", lw=0
                         )
                     )
                 )
@@ -582,7 +626,7 @@ class Scene:
             plan = ep.plans[plan_idx]
             it = plan.iterations[it_idx]
             fade = spec.overlay_fade
-            head = "initial solve" if plan_idx == 0 else f"replan {plan_idx}  at t = {plan.t0:.1f} s"
+            head = "initial solve" if plan_idx == 0 else f"replan {plan_idx}"
             status = "rejected" if not it.accepted else ("accepted" if it.rho >= 0 else "accepted (min radius)")
             x, y, w, h = self.card
             self._panel(x, y, w, h, add, alpha=fade)

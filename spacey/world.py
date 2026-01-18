@@ -143,6 +143,7 @@ class Scenario:
     disturbance: dict = field(default_factory=dict)
     planner: dict = field(default_factory=dict)
     card: str = "right"
+    render: dict = field(default_factory=dict)
     subtitle: str = ""
     guide: list = field(default_factory=list)
     ship: ShipParams = field(default_factory=ShipParams)
@@ -245,6 +246,7 @@ class Scenario:
             disturbance=cfg.get("disturbance", {}),
             planner=cfg.get("planner", {}),
             card=cfg.get("card", "right"),
+            render=cfg.get("render", {}),
             guide=[arr(p) for p in cfg.get("guide", [])],
         )
         if "asteroid_field" in cfg:
