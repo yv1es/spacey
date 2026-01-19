@@ -2,6 +2,7 @@ name: slalom_dock
 title: Slalom to dock
 subtitle: weave through three planets and their traffic, then swing into the dock
 card: left
+render: {explain_replans: 4}
 bounds: [-24, 24, -13.5, 13.5]
 mission_time: 28
 start: {position: [-19, -1.0], heading: 0.3}
