@@ -8,7 +8,8 @@ nonconvex problem into a sequence of convex programs: the dynamics are linearize
 discretization, every planet, moon and asteroid becomes a half-plane tangent to its keep-out circle, and a trust region
 keeps each step honest. The ship flies the plan open loop under actuator noise and replans from its current state
 whenever it drifts off or the plan gets stale. Each video opens with the first solve slowed down to show what happens inside
-it, then flies the mission at 2x speed.
+it, then flies the mission at 2x speed. The hero clip also pauses on the four replans that change the plan most, and
+rings on the trail mark every replan.
 
 ## Installation
 
