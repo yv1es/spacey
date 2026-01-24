@@ -8,8 +8,7 @@ nonconvex problem into a sequence of convex programs: the dynamics are linearize
 discretization, every planet, moon and asteroid becomes a half-plane tangent to its keep-out circle, and a trust region
 keeps each step honest. The ship flies the plan open loop under actuator noise and replans from its current state
 whenever it drifts off or the plan gets stale. Each video opens with the first solve slowed down to show what happens inside
-it, then flies the mission at 2x speed. The hero clip also pauses on the four replans that change the plan most, and
-rings on the trail mark every replan.
+it, then flies the mission at 2x speed.
 
 ## Installation
 
@@ -25,11 +24,19 @@ git clone https://github.com/yv1es/spacey && cd spacey && pixi install
 pixi run demo            # fly the slalom-to-dock scenario, writes a 540p preview to out/demo_slalom_dock.mp4
 pixi run demo asteroids  # any scenario in scenarios/
 pixi run render          # 1080p videos to out/, GIFs and stills to media/
-pixi run demo slalom_dock --no-replan --no-noise  # fly only the first plan, open loop, without actuator noise
+pixi run demo moons --no-replan  # same flight without replanning: noise pushes the ship off and it misses the pad
 pixi run test
 ```
 
 ## Scenarios
+
+The hero clip (`slalom_dock`) is a single SCvx solve flown open loop, without noise and without replanning: the ship
+weaves past three planets, an orbiting moon and fast and slow asteroids, then swings its nose around into a dock angled
+away from the approach. `moons` is the opposite case: under actuator noise it has to replan its way through a ringed
+planet with four moons on orbits of different speed and direction plus crossing asteroids. The clip pauses on the three
+replans that change the plan most and rings on the trail mark every replan.
+
+<p align="center"><img src="media/moons.gif" width="100%"></p>
 
 | Planet slalom | Asteroid field |
 |:-:|:-:|
@@ -39,9 +46,8 @@ pixi run test
 
 Each scenario is a short YAML file in `scenarios/`: planets, moons on circular orbits, asteroids drifting on straight
 lines (placed by hand or generated from a seeded `asteroid_field`), and either a target pad or a docking station that
-may itself be moving. The hero clip above (`slalom_dock`) weaves past three planets, an orbiting moon and fast
-and slow asteroids, then swings the nose around to enter a dock angled away from the approach. With noise off it also docks
-flying only the first plan open loop (`--no-replan --no-noise`); with noise it needs replanning.
+may itself be moving. Scenarios can turn off replanning (`replan: false`) or actuator
+noise (omit `disturbance`).
 
 <p align="center"><img src="media/slalom_dock_scvx.png" width="100%"></p>
 <p align="center"><i>Inside one solve: earlier iterates fade from violet to gold, white dots are the linearization points,
@@ -67,7 +73,7 @@ tracks the dynamics defect per iteration.</i></p>
 
 ```
 spacey/      ship model, discretization, SCvx planner, simulator, scenario loader, renderer
-scenarios/   slalom_dock, slalom, asteroids, orbits, dock
+scenarios/   slalom_dock, moons, slalom, asteroids, orbits, dock
 tests/       dynamics, discretization and planner checks
 media/       GIFs and stills used in this README
 ```
