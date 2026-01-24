@@ -1,8 +1,8 @@
 name: slalom_dock
 title: Slalom to dock
-subtitle: weave through three planets and their traffic, then swing into the dock
+subtitle: one SCvx solve, flown open loop through three planets and their traffic into the dock
 card: left
-render: {explain_replans: 4}
+replan: false
 bounds: [-24, 24, -13.5, 13.5]
 mission_time: 28
 start: {position: [-19, -1.0], heading: 0.3}
@@ -18,7 +18,6 @@ planets:
   - {name: Ember, center: [-9, -3.8], radius: 4.2, palette: amber}
   - {name: Tide, center: [0, 3.9], radius: 4.4, palette: teal, ring: true}
   - {name: Lilac, center: [9, -3.8], radius: 4.0, palette: violet}
-disturbance: {thrust: 0.06, steer: 0.02, seed: 1}
 satellites:
   - {planet: Tide, orbit_radius: 6.5, radius: 0.7, period: 15, phase: -5.34}
 asteroids:
