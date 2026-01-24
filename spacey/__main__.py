@@ -7,14 +7,14 @@ from spacey.sim import PilotConfig, simulate
 from spacey.world import SCENARIO_DIR, Scenario
 
 ROOT = Path(__file__).resolve().parent.parent
-SCENARIOS = ["slalom_dock", "slalom", "asteroids", "orbits", "dock"]
+SCENARIOS = ["slalom_dock", "moons", "slalom", "asteroids", "orbits", "dock"]
 
 
 def _simulate(name, args):
     scenario = Scenario.load(name)
     if args.no_noise:
         scenario.disturbance = {}
-    return simulate(scenario, pilot_config=PilotConfig(replan=not args.no_replan))
+    return simulate(scenario, pilot_config=PilotConfig(replan=scenario.replan and not args.no_replan))
 
 
 def _suffix(args):
