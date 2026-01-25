@@ -25,6 +25,7 @@ class Pilot:
         self.planner = planner
         self.cfg = config
         self.plan: Plan | None = None
+        self.reason = ""
 
     def horizon(self, t: float) -> float:
         return max(self.scenario.mission_time - t, self.cfg.min_horizon)
@@ -41,6 +42,7 @@ class Pilot:
         off_track = drift > self.cfg.position_tol or heading_error > self.cfg.heading_tol
         stale = t - plan.t0 >= self.cfg.replan_period and t < plan.t_end - self.cfg.final_lock
         if self.cfg.replan and (off_track or stale):
+            self.reason = "drift" if off_track else "periodic"
             new_plan = self.planner.solve(state, t, self.horizon(t), command=last_command, warm_start=plan)
             self.plan = new_plan
         return self.plan.command_at(t), new_plan
@@ -109,7 +111,7 @@ def simulate(
     log: list[str] = []
 
     def report(t: float, plan: Plan, kind: str):
-        line = f"t={t:5.2f}s  {kind:7s}  iterations={len(plan.iterations):2d}  converged={plan.converged!s:5}  solve={plan.solve_time:.2f}s"
+        line = f"t={t:5.2f}s  {kind:8s}  iterations={len(plan.iterations):2d}  converged={plan.converged!s:5}  solve={plan.solve_time:.2f}s"
         log.append(line)
         if verbose:
             print(line)
@@ -127,7 +129,7 @@ def simulate(
             command, new_plan = pilot.act(state, t, command)
             if new_plan is not None:
                 plans.append(new_plan)
-                report(t, new_plan, "replan")
+                report(t, new_plan, pilot.reason)
             command = clip_command(command, state, scenario.ship)
         times.append(t)
         states.append(state.copy())

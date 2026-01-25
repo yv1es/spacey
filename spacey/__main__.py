@@ -14,7 +14,8 @@ def _simulate(name, args):
     scenario = Scenario.load(name)
     if args.no_noise:
         scenario.disturbance = {}
-    return simulate(scenario, pilot_config=PilotConfig(replan=scenario.replan and not args.no_replan))
+    pilot = PilotConfig(**{**scenario.pilot, "replan": scenario.replan and not args.no_replan})
+    return simulate(scenario, pilot_config=pilot)
 
 
 def _suffix(args):
