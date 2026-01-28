@@ -46,8 +46,8 @@ replans that change the plan most and rings on the trail mark every replan.
 
 Each scenario is a short YAML file in `scenarios/`: planets, moons on circular orbits, asteroids drifting on straight
 lines (placed by hand or generated from a seeded `asteroid_field`), and either a target pad or a docking station that
-may itself be moving. Scenarios can turn off replanning (`replan: false`) or actuator
-noise (omit `disturbance`).
+may itself be moving. Scenarios can tune when the pilot replans (`pilot:`), turn replanning
+off (`replan: false`) or drop actuator noise (omit `disturbance`).
 
 <p align="center"><img src="media/slalom_dock_scvx.png" width="100%"></p>
 <p align="center"><i>Inside one solve: earlier iterates fade from violet to gold, white dots are the linearization points,
