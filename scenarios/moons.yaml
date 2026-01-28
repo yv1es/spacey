@@ -2,7 +2,7 @@ name: moons
 title: Through the moon system
 subtitle: thread past four moons and crossing asteroids, replanning on the way
 render: {explain_replans: 3}
-pilot: {replan_period: 4.5, position_tol: 0.4, heading_tol: 0.5}
+pilot: {replan_period: 5.0, position_tol: 0.4, heading_tol: 0.5}
 bounds: [-24, 24, -13.5, 13.5]
 mission_time: 26
 start: {position: [-21, -1.5], heading: 0.0}
@@ -19,4 +19,4 @@ asteroids:
   - {start: [11.0, -24.0], velocity: [0.0, 1.5], radius: 0.6, spin: -1.4, shape_seed: 7}
   - {start: [-16.0, 9.0], velocity: [0.15, -0.1], radius: 1.1, spin: 0.3, shape_seed: 19}
   - {start: [17.0, 10.5], velocity: [-0.15, -0.12], radius: 1.2, spin: -0.2, shape_seed: 23}
-disturbance: {thrust: 0.06, steer: 0.02, seed: 6}
+disturbance: {thrust: 0.03, steer: 0.01, seed: 6}
