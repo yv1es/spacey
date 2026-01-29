@@ -24,7 +24,7 @@ git clone https://github.com/yv1es/spacey && cd spacey && pixi install
 pixi run demo            # fly the slalom-to-dock scenario, writes a 540p preview to out/demo_slalom_dock.mp4
 pixi run demo asteroids  # any scenario in scenarios/
 pixi run render          # 1080p videos to out/, GIFs and stills to media/
-pixi run demo moons --no-replan  # same flight without replanning: noise pushes the ship off and it misses the pad
+pixi run demo moons --no-replan  # same flight without replanning: noise pushes the ship off course and it crashes
 pixi run test
 ```
 
