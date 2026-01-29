@@ -24,7 +24,7 @@ def _suffix(args):
 
 def demo(args):
     episode = _simulate(args.scenario, args)
-    cfg = RenderConfig(width=960, height=540)
+    cfg = RenderConfig(width=960, height=540, title=args.title)
     out = ROOT / "out" / f"demo_{args.scenario}{_suffix(args)}.mp4"
     render_video(episode, out, cfg)
     print(f"wrote {out}")
@@ -36,7 +36,7 @@ def render(args):
     for name in names:
         print(f"== {name}")
         episode = _simulate(name, args)
-        cfg = RenderConfig(**({} if args.no_replan else episode.scenario.render))
+        cfg = RenderConfig(title=args.title, **({} if args.no_replan else episode.scenario.render))
         frames = build_timeline(episode, cfg)
         video = render_video(episode, out / f"{name}{_suffix(args)}.mp4", cfg, frames)
         if _suffix(args):
@@ -46,7 +46,10 @@ def render(args):
         if cfg.explain_replans:
             render_still(episode, _key_frame(frames, replan=True), media / f"{name}_replan.png", cfg)
         render_still(
-            episode, FrameSpec(float(episode.times[-1])), media / f"{name}_final.png", RenderConfig(trail_seconds=1e3)
+            episode,
+            FrameSpec(float(episode.times[-1])),
+            media / f"{name}_final.png",
+            RenderConfig(trail_seconds=1e3, title=args.title),
         )
         if name == "slalom_dock":
             to_gif(video, media / "hero.gif", width=900, fps=15)
@@ -81,6 +84,7 @@ def main():
     for p in (p_demo, p_render):
         p.add_argument("--no-replan", action="store_true", help="fly only the initial plan, open loop")
         p.add_argument("--no-noise", action="store_true", help="turn off actuator noise")
+        p.add_argument("--title", action="store_true", help="show the scenario title and subtitle")
     args = parser.parse_args()
     args.func(args)
 

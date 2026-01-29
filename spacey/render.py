@@ -37,6 +37,7 @@ class RenderConfig:
     fps: int = 30
     speed: float = 2.0
     explain: bool = True
+    title: bool = False
     explain_replans: int = 0
     cold_frames: int = 120
     replan_frames_per_iteration: int = 10
@@ -192,11 +193,12 @@ class Scene:
             self.ax.annotate(
                 "", tip, g.position, arrowprops=dict(arrowstyle="-|>", color="#7af5e4", lw=1.4, alpha=0.8), zorder=2
             )
-        self.title = self.fig.text(
-            0.022, 0.952, self.scn.title, color=TEXT, fontsize=30, weight="bold", va="top", family="DejaVu Sans"
-        )
-        subtitle = self.fig.text(0.022, 0.895, self.scn.subtitle, color=MUTED, fontsize=15, va="top")
-        self._backdrop([self.title, subtitle], lambda a: a)
+        if self.cfg.title:
+            self.title = self.fig.text(
+                0.022, 0.952, self.scn.title, color=TEXT, fontsize=30, weight="bold", va="top", family="DejaVu Sans"
+            )
+            subtitle = self.fig.text(0.022, 0.895, self.scn.subtitle, color=MUTED, fontsize=15, va="top")
+            self._backdrop([self.title, subtitle], lambda a: a)
         self.card = CARDS[self.scn.card]
         x, y, w, h = self.card
         self.inset = self.fig.add_axes((x + 0.035, y + 0.045, w - 0.05, 0.13))
