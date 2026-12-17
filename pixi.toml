@@ -7,14 +7,14 @@ channels = ["conda-forge"]
 platforms = ["linux-64"]
 
 [dependencies]
-python = "3.12.*"
-numpy = "2.1.*"
-scipy = "1.14.*"
-cvxpy = "1.5.*"
-matplotlib-base = "3.9.*"
-pyyaml = "6.0.*"
-ffmpeg = "7.*"
-pytest = "8.3.*"
+python = ">=3.12,<3.14"
+numpy = ">=2.3"
+scipy = ">=1.16"
+cvxpy = ">=1.7"
+matplotlib-base = ">=3.10"
+pyyaml = ">=6.0"
+ffmpeg = ">=8"
+pytest = ">=9"
 
 [tasks]
 demo = "python -m spacey demo"
